@@ -52,8 +52,8 @@ export function useImportStatusText() {
         return t`Contains code to run`;
       case "unsupported":
         return value.reason === "not_in_catalog"
-          ? t`Not in Rakazo's catalog`
-          : t`Not supported in Rakazo`;
+          ? t`Not in HD2's catalog`
+          : t`Not supported in HD2`;
     }
   };
   return { need, status };

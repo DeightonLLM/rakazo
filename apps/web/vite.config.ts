@@ -40,7 +40,7 @@ export default defineConfig(({ command, mode }) => {
   const proxy = apiProxy(api, () => proxyHosts);
   return {
     build: {
-      sourcemap: true,
+      sourcemap: false,
       rolldownOptions: {
         output: {
           codeSplitting: {

@@ -1,0 +1,18 @@
+[Unit]
+Description=Read-only availability check for Rakazo C.O.R.E.
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=55s
+User=hd2admin
+Group=hd2admin
+ExecStart=/usr/local/libexec/rakazo-availability-probe
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+RestrictSUIDSGID=yes
+StandardOutput=journal
+StandardError=journal

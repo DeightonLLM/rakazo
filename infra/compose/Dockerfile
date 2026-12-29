@@ -81,11 +81,14 @@ RUN install -d -m 750 -o node -g node /data /app/apps/web/node_modules/.vite-tem
 # Last root step, so a cached earlier layer cannot be the filesystem that ships.
 RUN /tmp/apt-security.sh --check && rm -f /tmp/apt-security.sh
 ARG GIT_SHA
+ARG GIT_SOURCE
 ENV NODE_ENV=production
 ENV GIT_SHA=$GIT_SHA
 EXPOSE 3100 5173 7091
 # The signal on which a replaced API lets its chat turns end before it exits (apps/api/src/http/drain.ts).
 # deploy-main.sh sends it only to an API whose image names one.
 LABEL org.rakazo.run-drain-signal=SIGUSR2
+LABEL org.opencontainers.image.revision="${GIT_SHA}" \
+      org.opencontainers.image.source="${GIT_SOURCE}"
 USER node
 CMD ["pnpm", "--filter", "@rakazo/api", "start"]

@@ -88,7 +88,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     ) : presented && mode === "in" ? (
       <Trans>Welcome back</Trans>
     ) : mode === "in" ? (
-      <Trans>Sign in to Rakazo</Trans>
+      <Trans>Sign in to C.O.R.E.</Trans>
     ) : mode === "up" ? (
       <Trans>Create your account</Trans>
     ) : (

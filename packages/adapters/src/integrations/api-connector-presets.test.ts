@@ -4,6 +4,8 @@ import {
   API_CONNECTOR_PRESETS,
   apiConnectorPreset,
   apiConnectorPresetInstall,
+  AMINO_DATA_LEADS_PRESET,
+  CBD_DATA_LEADS_PRESET,
   CORE_DISTRO_LEADS_PRESET,
 } from "./api-connector-presets.js";
 import {
@@ -344,5 +346,38 @@ describe("Core Distro connector preset", () => {
       ["core_distro_list_leads", "GET", "/api_leads.php", true],
       ["core_distro_get_leads", "GET", "/api_leads.php", true],
     ]);
+  });
+});
+
+describe("CBD Data and Amino Data connector presets", () => {
+  it("registers both presets with distinct sources and read-only lead operations", async () => {
+    expect(API_CONNECTOR_PRESETS).toContain(CBD_DATA_LEADS_PRESET);
+    expect(API_CONNECTOR_PRESETS).toContain(AMINO_DATA_LEADS_PRESET);
+    expect(apiConnectorPreset("cbd-data-leads")).toBe(CBD_DATA_LEADS_PRESET);
+    expect(apiConnectorPreset("amino-data-leads")).toBe(AMINO_DATA_LEADS_PRESET);
+
+    for (const [id, source, prefix] of [
+      ["cbd-data-leads", "https://cbd-data.com", "cbd_data"],
+      ["amino-data-leads", "https://amino-data.net", "amino_data"],
+    ] as const) {
+      const request = apiConnectorPresetInstall(id, CREDENTIAL);
+      expect(request.kind).toBe("api");
+      expect(request.source).toBe(source);
+      expect(request.credential).toBe(CREDENTIAL);
+      expect(
+        request.config.operations.map((op) => [op.id, op.method, op.path, op.readOnly]),
+      ).toEqual([
+        [`${prefix}_list_leads`, "GET", "/api_leads.php", true],
+        [`${prefix}_get_leads`, "GET", "/api_leads.php", true],
+      ]);
+
+      const prepared = await prepareApiInstall({
+        source: request.source,
+        config: request.config,
+        credential: request.credential,
+        ...PUBLIC_NETWORK,
+      });
+      expect(prepared.source).toBe(source);
+    }
   });
 });

@@ -157,8 +157,131 @@ export const CORE_DISTRO_LEADS_PRESET: ApiConnectorPreset = {
   },
 };
 
+/** Where the CBD Data lead API answers. */
+const CBD_DATA_LEADS_SOURCE = "https://cbd-data.com";
+
+/** Where the Amino Data lead API answers. */
+const AMINO_DATA_LEADS_SOURCE = "https://amino-data.net";
+
+function leadApiOperations(prefix: string, brandLabel: string): ApiConfig["operations"] {
+  return [
+    {
+      id: `${prefix}_list_leads`,
+      name: `${prefix}_list_leads`,
+      description: `List the lead lists the connected ${brandLabel} account owns. Returns the list ids, names and lead counts.`,
+      method: "GET",
+      path: "/api_leads.php",
+      inputSchema: {
+        type: "object",
+        properties: {
+          action: {
+            type: "string",
+            enum: ["getLists"],
+            description: "Which read to perform. Fixed for this operation.",
+          },
+          category_group: {
+            type: "string",
+            description: "Optional category group to narrow the lists by.",
+          },
+          category: {
+            type: "string",
+            description: "Optional category to narrow the lists by.",
+          },
+        },
+        required: ["action"],
+      },
+      readOnly: true,
+      queryParameters: ["action", "category_group", "category"],
+      headerParameters: [],
+    },
+    {
+      id: `${prefix}_get_leads`,
+      name: `${prefix}_get_leads`,
+      description: `Read the leads of one list the connected ${brandLabel} account owns. Paged, and filtered by search text or status.`,
+      method: "GET",
+      path: "/api_leads.php",
+      inputSchema: {
+        type: "object",
+        properties: {
+          action: {
+            type: "string",
+            enum: ["getLeads"],
+            description: "Which read to perform. Fixed for this operation.",
+          },
+          list_id: {
+            type: "integer",
+            minimum: 1,
+            description: "The list to read. Lists of other accounts are not readable.",
+          },
+          page: {
+            type: "integer",
+            minimum: 1,
+            description: "Page of results, starting at 1.",
+          },
+          per_page: {
+            type: "integer",
+            minimum: 10,
+            maximum: 200,
+            description: "Leads per page. The source accepts 10 to 200.",
+          },
+          search: {
+            type: "string",
+            description:
+              "Optional text to match against business name, address, phone and notes.",
+          },
+          status: {
+            type: "string",
+            enum: ["cold", "warm", "hot"],
+            description: "Optional status to narrow the leads by.",
+          },
+        },
+        required: ["action", "list_id"],
+      },
+      readOnly: true,
+      queryParameters: ["action", "list_id", "page", "per_page", "search", "status"],
+      headerParameters: [],
+    },
+  ];
+}
+
+export const CBD_DATA_LEADS_PRESET: ApiConnectorPreset = {
+  id: "cbd-data-leads",
+  label: "CBD Data Leads",
+  source: CBD_DATA_LEADS_SOURCE,
+  verify: (credential, options) =>
+    verifyCoreDistroApiLeadsCredential(credential, {
+      ...options,
+      baseUrl: CBD_DATA_LEADS_SOURCE,
+    }),
+  config: {
+    auth: { type: "bearer" },
+    headers: {},
+    operations: leadApiOperations("cbd_data", "CBD Data"),
+  },
+};
+
+export const AMINO_DATA_LEADS_PRESET: ApiConnectorPreset = {
+  id: "amino-data-leads",
+  label: "Amino Data Leads",
+  source: AMINO_DATA_LEADS_SOURCE,
+  verify: (credential, options) =>
+    verifyCoreDistroApiLeadsCredential(credential, {
+      ...options,
+      baseUrl: AMINO_DATA_LEADS_SOURCE,
+    }),
+  config: {
+    auth: { type: "bearer" },
+    headers: {},
+    operations: leadApiOperations("amino_data", "Amino Data"),
+  },
+};
+
 /** The first-party presets an operator can install without retyping the operations. */
-export const API_CONNECTOR_PRESETS: readonly ApiConnectorPreset[] = [CORE_DISTRO_LEADS_PRESET];
+export const API_CONNECTOR_PRESETS: readonly ApiConnectorPreset[] = [
+  CORE_DISTRO_LEADS_PRESET,
+  CBD_DATA_LEADS_PRESET,
+  AMINO_DATA_LEADS_PRESET,
+];
 
 /** The preset with this id, when there is one. */
 export function apiConnectorPreset(id: string): ApiConnectorPreset | undefined {

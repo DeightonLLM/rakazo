@@ -1,0 +1,12 @@
+[Unit]
+Description=Run the Rakazo C.O.R.E. availability check every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=15s
+Persistent=true
+Unit=rakazo-availability-probe.service
+
+[Install]
+WantedBy=timers.target

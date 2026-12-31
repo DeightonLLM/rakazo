@@ -2564,7 +2564,6 @@ model Board {
   updatedAt    DateTime @updatedAt
   tickets      Ticket[]
   metricCards  BoardMetricCard[]
-  metricCards  BoardMetricCard[]
 
   @@map("boards")
 }

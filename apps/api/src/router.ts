@@ -90,6 +90,8 @@ export interface RouterDeps {
   events: ThreadEvents;
   boardEvents: BoardEvents;
   ticketChanges: TicketChangeNotifier;
+  /** Optional provisioned source reader for board metric cards; absent sources render uninstrumented. */
+  metricCardFetcher?: (endpoint: string, spaceId: string) => Promise<unknown>;
   auth: Auth;
   jobs: JobPublisher;
   sandbox: SandboxProvider;

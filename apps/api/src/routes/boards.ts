@@ -3,6 +3,7 @@ import { commentTicket, createTicket, updateTicket } from "@rakazo/adapters";
 import { parseTicketRef } from "@rakazo/contracts";
 import { escapeSearchWildcards } from "@rakazo/core";
 import type { Board as BoardRow, Prisma, PrismaClient } from "@rakazo/db";
+import type { BoardMetricCardState } from "@rakazo/contracts";
 import {
   ensureBoard,
   findTicket,
@@ -15,6 +16,48 @@ import {
 } from "@rakazo/db";
 import type { RouterContext } from "./context.js";
 import { HEARTBEAT, withHeartbeats } from "./shared.js";
+
+export type MetricCardFetcher = (endpoint: string) => Promise<unknown>;
+
+export const EXECUTIVE_BOARD_CARDS = [
+  { key: "raw_leads", title: "Raw Leads", sourceEndpoint: "api_metrics.php?action=summary&days=30", jsonPath: "supply.raw_leads", windowDays: 30, sortOrder: 0 },
+  { key: "contactable_leads", title: "Contactable Leads", sourceEndpoint: "api_metrics.php?action=summary&days=30", jsonPath: "supply.contactable_leads", windowDays: 30, sortOrder: 1 },
+  { key: "delivery_rate", title: "Delivery Rate %", sourceEndpoint: "api_metrics.php?action=health&days=7", jsonPath: "deliverability.delivery_rate", windowDays: 7, sortOrder: 2 },
+  { key: "hard_bounce_rate", title: "Hard Bounce Rate %", sourceEndpoint: "api_metrics.php?action=health&days=7", jsonPath: "deliverability.hard_bounce_rate", windowDays: 7, sortOrder: 3 },
+  { key: "drip_heartbeat_status", title: "Drip Heartbeat Status", sourceEndpoint: "api_ghl_ops.php?action=health", jsonPath: "paused", windowDays: null, sortOrder: 4 },
+  { key: "active_pipeline", title: "Active Pipeline", sourceEndpoint: "api_ghl_ops.php?action=agent_dashboard&days=30", jsonPath: "metrics.active_pipeline", windowDays: 30, sortOrder: 5 },
+  { key: "verified_contacted", title: "Verified Contacted", sourceEndpoint: "api_ghl_ops.php?action=agent_dashboard&days=30", jsonPath: "metrics.contacted", windowDays: 30, sortOrder: 6 },
+  { key: "closed_won", title: "Closed Won", sourceEndpoint: "api_ghl_ops.php?action=agent_dashboard&days=30", jsonPath: "metrics.closed_won", windowDays: 30, sortOrder: 7 },
+  { key: "compliance_blocks", title: "Compliance Blocks", sourceEndpoint: "api_ghl_ops.php?action=agent_dashboard&days=30", jsonPath: "metrics.compliance_blocks", windowDays: 30, sortOrder: 8 },
+] as const;
+
+function pathValue(source: unknown, path: string): unknown {
+  return path.split(".").reduce<unknown>((value, key) => {
+    if (value === null || typeof value !== "object") return undefined;
+    return (value as Record<string, unknown>)[key];
+  }, source);
+}
+
+export async function readMetricCard(
+  card: { key: string; title: string; sourceEndpoint: string; jsonPath: string; windowDays: number | null; sortOrder: number; id: string; boardId: string; spaceId: string },
+  fetcher: MetricCardFetcher,
+): Promise<BoardMetricCardState> {
+  const base = { ...card, n: null, window_days: card.windowDays, as_of: null, source: card.sourceEndpoint };
+  if (!card.sourceEndpoint || !card.jsonPath) {
+    return { ...base, value: null, status: "not_yet_instrumented" };
+  }
+  try {
+    const payload = await fetcher(card.sourceEndpoint);
+    const value = pathValue(payload, card.jsonPath);
+    if (value === undefined || value === null) {
+      return { ...base, value: null, status: "not_yet_instrumented" };
+    }
+    const record = payload !== null && typeof payload === "object" ? payload as Record<string, unknown> : {};
+    return { ...base, value, n: typeof record.n === "number" ? record.n : null, as_of: typeof record.as_of === "string" ? record.as_of : null, status: "ok" };
+  } catch {
+    return { ...base, value: null, status: "not_yet_instrumented" };
+  }
+}
 
 async function resolveSpaceBoard(
   prisma: PrismaClient,
@@ -100,6 +143,35 @@ export function boardsRoutes(ctx: RouterContext) {
         for await (const next of events) {
           yield next === HEARTBEAT ? { spaceId, createdAt: new Date().toISOString() } : next;
         }
+      }),
+    },
+    metricCards: {
+      list: boardEnabled.metricCards.list.handler(async ({ context, input }) => {
+        const board = await resolveSpaceBoard(deps.prisma, context.actor.spaceId, input.boardId);
+        const cards = await deps.prisma.boardMetricCard.findMany({
+          where: { boardId: board.id, spaceId: context.actor.spaceId },
+          orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+        });
+        const fetcher: MetricCardFetcher = (endpoint) => {
+          if (!deps.metricCardFetcher) throw new Error("Source is not provisioned");
+          return deps.metricCardFetcher(endpoint, context.actor.spaceId);
+        };
+        return Promise.all(cards.map((card) => readMetricCard(card, fetcher)));
+      }),
+      create: boardEnabled.metricCards.create.handler(async ({ context, input }) => {
+        const board = await resolveSpaceBoard(deps.prisma, context.actor.spaceId, input.boardId);
+        return deps.prisma.boardMetricCard.create({
+          data: {
+            boardId: board.id,
+            spaceId: context.actor.spaceId,
+            key: input.key,
+            title: input.title,
+            sourceEndpoint: input.sourceEndpoint,
+            jsonPath: input.jsonPath,
+            windowDays: input.windowDays ?? null,
+            sortOrder: input.sortOrder ?? 0,
+          },
+        });
       }),
     },
     tickets: {

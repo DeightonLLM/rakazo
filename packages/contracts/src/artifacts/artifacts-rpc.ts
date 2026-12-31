@@ -16,6 +16,9 @@ import {
   GetTicketInput,
   ListTicketsInput,
   ListTicketsOutput,
+  BoardMetricCardDefinitionSchema,
+  BoardMetricCardStateSchema,
+  CreateBoardMetricCardInput,
   MoveTicketInput,
   RenameBoardInput,
   TicketCommentSchema,
@@ -36,6 +39,10 @@ export const artifactsRpc = {
     get: oc.output(BoardSchema),
     rename: oc.input(RenameBoardInput).output(BoardSchema),
     subscribe: oc.output(eventIterator(BoardEventSchema)),
+  },
+  metricCards: {
+    list: oc.input(z.object({ boardId: Id.optional() })).output(z.array(BoardMetricCardStateSchema)),
+    create: oc.input(CreateBoardMetricCardInput).output(BoardMetricCardDefinitionSchema),
   },
   tickets: {
     list: oc.input(ListTicketsInput).output(ListTicketsOutput),

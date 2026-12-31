@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXECUTIVE_BOARD_CARDS, readMetricCard } from "./boards.js";
+import { boardMetricCardDefinitions, EXECUTIVE_BOARD_CARDS, readMetricCard } from "./boards.js";
 
 const card = (jsonPath: string) => ({
   id: "card-1", boardId: "board-1", spaceId: "space-1", key: "sample", title: "Sample",
@@ -7,6 +7,15 @@ const card = (jsonPath: string) => ({
 });
 
 describe("board metric cards", () => {
+  it("returns all nine default cards for a space before any cards are configured", () => {
+    const result = boardMetricCardDefinitions("board-1", "space-1", []);
+    expect(result).toHaveLength(9);
+    expect(result.map((item) => item.key)).toEqual(EXECUTIVE_BOARD_CARDS.map((item) => item.key));
+    expect(result.every((item) => item.boardId === "board-1" && item.spaceId === "space-1")).toBe(
+      true,
+    );
+  });
+
   it("ships the nine executive card definitions without credentials", () => {
     expect(EXECUTIVE_BOARD_CARDS).toHaveLength(9);
     expect(EXECUTIVE_BOARD_CARDS.map((item) => item.jsonPath)).toEqual([

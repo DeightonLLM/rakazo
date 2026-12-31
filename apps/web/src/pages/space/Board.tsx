@@ -30,6 +30,7 @@ import { formatRelativeTime } from "../../lib/locale/relative-time";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { rpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
+import { BoardMetricCards } from "./BoardMetricCards";
 import { useTicketPriorityLabels } from "./ticket-priority";
 import { useTicketStatusLabels } from "./ticket-status";
 
@@ -40,6 +41,7 @@ export function BoardPage() {
   const queryClient = useQueryClient();
   const ticketsOptions = queries.tickets.list.queryOptions({ input: {} });
   const ticketsQuery = useQuery(ticketsOptions);
+  const metricCardsQuery = useQuery(queries.metricCards.list.queryOptions({ input: {} }));
   const botsQuery = useQuery(queries.bots.list.queryOptions());
   const tickets = ticketsQuery.data?.tickets ?? [];
   const bots = botsQuery.data ?? [];
@@ -124,6 +126,11 @@ export function BoardPage() {
         </p>
       ) : null}
       <main className="relative min-h-0 min-w-0 flex-1 overflow-auto p-4">
+        <BoardMetricCards
+          cards={metricCardsQuery.data ?? []}
+          loading={metricCardsQuery.isPending}
+          error={metricCardsQuery.error ? errorText(metricCardsQuery.error) : ""}
+        />
         <div data-testid="board-columns" className="flex min-h-full gap-3">
           {TICKET_STATUSES.map((status) => (
             <section key={status} className="min-w-40 flex-1 space-y-2">

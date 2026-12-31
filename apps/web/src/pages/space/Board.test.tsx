@@ -12,6 +12,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   boards: { subscribe: vi.fn() },
+  metricCards: { list: vi.fn() },
   bots: { list: vi.fn() },
   tickets: {
     list: vi.fn(),
@@ -105,6 +106,7 @@ beforeEach(() => {
 
 async function renderBoard(stream?: AsyncIterable<{ ticketId?: string }>, refusal?: unknown) {
   api.boards.subscribe.mockReset();
+  api.metricCards.list.mockReset().mockResolvedValue([]);
   api.boards.subscribe.mockResolvedValue(
     stream ?? {
       [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }),

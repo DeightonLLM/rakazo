@@ -31,6 +31,37 @@ export const EXECUTIVE_BOARD_CARDS = [
   { key: "compliance_blocks", title: "Compliance Blocks", sourceEndpoint: "api_ghl_ops.php?action=agent_dashboard&days=30", jsonPath: "metrics.compliance_blocks", windowDays: 30, sortOrder: 8 },
 ] as const;
 
+type StoredMetricCard = {
+  id: string;
+  boardId: string;
+  spaceId: string;
+  key: string;
+  title: string;
+  sourceEndpoint: string;
+  jsonPath: string;
+  windowDays: number | null;
+  sortOrder: number;
+};
+
+export function boardMetricCardDefinitions(
+  boardId: string,
+  spaceId: string,
+  stored: StoredMetricCard[],
+): StoredMetricCard[] {
+  const storedByKey = new Map(stored.map((card) => [card.key, card]));
+  const standardKeys = new Set<string>(EXECUTIVE_BOARD_CARDS.map((card) => card.key));
+  const standard = EXECUTIVE_BOARD_CARDS.map(
+    (definition): StoredMetricCard =>
+      storedByKey.get(definition.key) ?? {
+        ...definition,
+        id: `default-${definition.key}`,
+        boardId,
+        spaceId,
+      },
+  );
+  return [...standard, ...stored.filter((card) => !standardKeys.has(card.key))];
+}
+
 function pathValue(source: unknown, path: string): unknown {
   return path.split(".").reduce<unknown>((value, key) => {
     if (value === null || typeof value !== "object") return undefined;
@@ -148,10 +179,11 @@ export function boardsRoutes(ctx: RouterContext) {
     metricCards: {
       list: boardEnabled.metricCards.list.handler(async ({ context, input }) => {
         const board = await resolveSpaceBoard(deps.prisma, context.actor.spaceId, input.boardId);
-        const cards = await deps.prisma.boardMetricCard.findMany({
+        const storedCards = await deps.prisma.boardMetricCard.findMany({
           where: { boardId: board.id, spaceId: context.actor.spaceId },
           orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
         });
+        const cards = boardMetricCardDefinitions(board.id, context.actor.spaceId, storedCards);
         const fetcher: MetricCardFetcher = (endpoint) => {
           if (!deps.metricCardFetcher) throw new Error("Source is not provisioned");
           return deps.metricCardFetcher(endpoint, context.actor.spaceId);

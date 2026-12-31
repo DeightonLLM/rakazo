@@ -76,6 +76,7 @@ model User {
   botEmailRepliesEnabled      Boolean                      @default(false)
   /// Operator-approved recipients for requested reports or other expected workflow mail.
   botEmailAllowedRecipients   String[]                     @default([])
+  routineDigestDefinitions    RoutineDigestDefinition[]
   sessions                    Session[]
   accounts                    Account[]
   scimSubject                 ScimSubject?
@@ -685,6 +686,7 @@ model Space {
   tasks                       Task[]
   runs                        Run[]
   routines                    Routine[]
+  routineDigestDefinitions    RoutineDigestDefinition[]
   scratchpadItems             ScratchpadItem[]
   botEmailMessages            BotEmailMessage[]
   taughtSkills                TaughtSkill[]
@@ -1043,6 +1045,7 @@ model Bot {
   fleetManagement        Boolean @default(true)
   replyMode              String  @default("chat")
   routines          Routine[]
+  routineDigestDefinitions RoutineDigestDefinition[]
   scratchpadItems   ScratchpadItem[]
   taughtSkills      TaughtSkill[]
   memoryDocuments   MemoryDocument[]
@@ -1581,6 +1584,27 @@ model Routine {
   @@index([active, nextRunAt])
   @@index([spaceId, botId])
   @@map("routines")
+}
+
+/// A read-only scheduled digest definition, separate from executable bot routines.
+model RoutineDigestDefinition {
+  id        String   @id @default(cuid())
+  spaceId   String
+  space     Space    @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  botId     String
+  bot       Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  name      String
+  schedule  String
+  timezone  String
+  sources   String[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([spaceId, userId])
+  @@index([botId])
+  @@map("routine_digest_definitions")
 }
 
 /// A bot's inbound email name. The row outlives its bot, so a name is never handed out twice.

@@ -113,6 +113,36 @@ export type ListTicketsInput = z.infer<typeof ListTicketsInput>;
 export const ListTicketsOutput = z.object({ tickets: z.array(TicketSchema) });
 export type ListTicketsOutput = z.infer<typeof ListTicketsOutput>;
 
+export const BoardMetricCardDefinitionSchema = z.object({
+  id: Id,
+  boardId: Id,
+  spaceId: Id,
+  key: z.string(),
+  title: z.string(),
+  sourceEndpoint: z.string(),
+  jsonPath: z.string(),
+  windowDays: z.number().int().positive().nullable(),
+  sortOrder: z.number().int(),
+});
+export const CreateBoardMetricCardInput = z.object({
+  boardId: Id.optional(),
+  key: z.string().trim().min(1).max(100),
+  title: z.string().trim().min(1).max(200),
+  sourceEndpoint: z.string().trim().min(1).max(2000),
+  jsonPath: z.string().trim().min(1).max(500),
+  windowDays: z.number().int().positive().nullable().optional(),
+  sortOrder: z.number().int().optional(),
+});
+export const BoardMetricCardStateSchema = BoardMetricCardDefinitionSchema.extend({
+  value: z.unknown().nullable(),
+  n: z.number().int().nonnegative().nullable(),
+  as_of: z.string().nullable(),
+  source: z.string(),
+  status: z.enum(["ok", "not_yet_instrumented"]),
+});
+export type BoardMetricCardDefinition = z.infer<typeof BoardMetricCardDefinitionSchema>;
+export type BoardMetricCardState = z.infer<typeof BoardMetricCardStateSchema>;
+
 export const GetTicketInput = z
   .object({
     id: Id.optional(),

@@ -115,6 +115,9 @@ export const SpaceNavigationSchema = z.object({
   current: z.object({
     id: Id,
     name: z.string(),
+    connectorsAllSpaces: z.boolean().default(true),
+    writeActionsEnabled: z.boolean().default(true),
+    approvalRequiredForWrites: z.boolean().default(false),
     bots: z.array(BotSchema),
     groups: z.array(GroupSchema),
     externalConversations: z.array(ExternalConversationSchema),

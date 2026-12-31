@@ -50,6 +50,9 @@ export const SpaceSchema = z.object({
   id: Id,
   name: z.string(),
   isDefault: z.boolean(),
+  connectorsAllSpaces: z.boolean().default(true),
+  writeActionsEnabled: z.boolean().default(true),
+  approvalRequiredForWrites: z.boolean().default(false),
   /** True when the space has any bot or group, including archived. */
   hasContent: z.boolean(),
   /** True only when the current member owns the space and may rename it. */

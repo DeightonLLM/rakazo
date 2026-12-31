@@ -24,7 +24,32 @@ const organizationName = spaceName;
 export const spacesRpc = {
   spaces: {
     list: oc.output(SpaceNavigationSchema),
-    create: oc.input(z.object({ name: spaceName })).output(SpaceSchema),
+    create: oc
+      .input(
+        z.object({
+          name: spaceName,
+          connectorsAllSpaces: z.boolean().optional(),
+          writeActionsEnabled: z.boolean().optional(),
+          approvalRequiredForWrites: z.boolean().optional(),
+        }),
+      )
+      .output(SpaceSchema),
+    updatePolicy: oc
+      .input(
+        z.object({
+          spaceId: Id,
+          connectorsAllSpaces: z.boolean(),
+          writeActionsEnabled: z.boolean(),
+          approvalRequiredForWrites: z.boolean(),
+        }),
+      )
+      .output(
+        z.object({
+          connectorsAllSpaces: z.boolean(),
+          writeActionsEnabled: z.boolean(),
+          approvalRequiredForWrites: z.boolean(),
+        }),
+      ),
     rename: oc
       .input(z.object({ spaceId: Id, name: spaceName }))
       .output(z.object({ id: Id, name: z.string() })),

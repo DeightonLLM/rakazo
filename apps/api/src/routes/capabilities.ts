@@ -90,6 +90,7 @@ export function capabilitiesRoutes(ctx: RouterContext) {
       credential?: string;
       /** Which operation asked for the credential, for the secret store's own record. */
       operationId: string;
+      spaceId?: string;
     },
     signal: AbortSignal | undefined,
   ) => {
@@ -145,9 +146,9 @@ export function capabilitiesRoutes(ctx: RouterContext) {
       }
       return tx.capabilityInstall.create({
         data: {
-          spaceId: actor.spaceId,
+          spaceId: input.spaceId ?? actor.spaceId,
           userId: actor.userId,
-          allSpaces: true,
+          allSpaces: input.spaceId === undefined,
           kind: "api",
           name: input.name.trim(),
           source,
@@ -235,6 +236,9 @@ export function capabilitiesRoutes(ctx: RouterContext) {
         if (!preset) {
           throw new ClientError("NOT_FOUND", "That connector is not one this deployment offers.");
         }
+        if (input.spaceId !== undefined && input.spaceId !== context.actor.spaceId) {
+          throw new ClientError("FORBIDDEN", "Choose a Space you can access to scope this connector.");
+        }
         const credential = input.credential.trim();
         if (!credential) {
           throw new ClientError("BAD_REQUEST", "Enter the API key for this connector.");
@@ -262,6 +266,7 @@ export function capabilitiesRoutes(ctx: RouterContext) {
             config: request.config,
             credential: request.credential,
             operationId: "capabilities.installApiPreset",
+            spaceId: input.spaceId,
           },
           context.signal,
         );

@@ -77,6 +77,8 @@ export const integrationsRpc = {
         z.object({
           presetId: z.string().min(1).max(120),
           credential: z.string().min(1).max(16_384),
+          /** Omit to keep the legacy all-spaces availability; set to the current Space to scope it. */
+          spaceId: z.string().min(1).max(120).optional(),
         }),
       )
       .output(CapabilityInstallSchema),

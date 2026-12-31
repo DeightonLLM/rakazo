@@ -99,10 +99,33 @@ describe("capabilities.installApiPreset", () => {
     });
 
     expect(install.secretConfigured).toBe(true);
+    expect(installs[0]).toMatchObject({ spaceId: "workspace-1", allSpaces: true });
     expect(stored[0]?.ciphertext).toBe(`encrypted:${CREDENTIAL}`);
     const config = installs[0]?.config as Record<string, unknown>;
     expect(JSON.stringify(config)).not.toContain(CREDENTIAL);
     expect(config).toMatchObject({ auth: { type: "bearer" } });
+  });
+
+  it("stores a preset as available only in the requested current Space", async () => {
+    const { client, installs } = presetClient(answered({ success: true, lists: [] }));
+    const result = await client.capabilities.installApiPreset({
+      presetId: "core-distro-leads",
+      credential: CREDENTIAL,
+      spaceId: "workspace-1",
+    });
+    expect(result.availability).toMatchObject({ allSpaces: false });
+    expect(installs[0]).toMatchObject({ spaceId: "workspace-1", allSpaces: false });
+  });
+
+  it("refuses scoping to a Space outside the actor context", async () => {
+    const { client, stored, installs } = presetClient(answered({ success: true, lists: [] }));
+    await expect(client.capabilities.installApiPreset({
+      presetId: "core-distro-leads",
+      credential: CREDENTIAL,
+      spaceId: "another-space",
+    })).rejects.toThrow();
+    expect(stored).toEqual([]);
+    expect(installs).toEqual([]);
   });
 
   it("refuses a key the source rejects, and stores nothing", async () => {

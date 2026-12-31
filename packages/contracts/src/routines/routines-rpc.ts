@@ -33,6 +33,17 @@ export const routinesRpc = {
       )
       .output(RoutineHistorySchema),
     create: oc.input(CreateRoutineInput).output(RoutineSchema),
+    digest: {
+      create: oc.input(z.object({
+        botId: Id,
+        userId: Id,
+        name: z.string().trim().min(1).max(100),
+        schedule: z.string().trim().min(1).max(100),
+        timezone: TimeZoneSchema,
+        sources: z.array(z.string().min(1).max(200)).min(1).max(10),
+      })).output(z.object({ id: Id, botId: Id, userId: Id, name: z.string(), schedule: z.string(), timezone: z.string(), sources: z.array(z.string()) })),
+      list: oc.input(z.object({ botId: Id })).output(z.array(z.object({ id: Id, botId: Id, userId: Id, name: z.string(), schedule: z.string(), timezone: z.string(), sources: z.array(z.string()) }))),
+    },
     update: oc
       .input(
         z

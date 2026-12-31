@@ -23,6 +23,7 @@ import { IsolationError, isRecordNotFound, Prisma } from "@rakazo/db";
 import { assertRoutineModel } from "../bots/model-pins.js";
 import { assertEmailTrigger } from "../email/bot-email-address.js";
 import { listRoutineRuns } from "../routines/routine-runs.js";
+import { assertDigestOwnership, validateDigestDefinition } from "../routines/digest-routines.js";
 import {
   assertRoutineSchedule,
   createRoutineTestRun,
@@ -74,6 +75,28 @@ export function routinesRoutes(ctx: RouterContext) {
           routines: rows.filter((row) => row.botId === bot.id).map(mapRoutine),
         }));
       }),
+      digest: {
+        create: authed.routines.digest.create.handler(async ({ context, input }) => {
+          const { actor } = context;
+          const bot = await repos.getBot(actor, input.botId);
+          assertDigestOwnership(actor, bot, input.userId);
+          validateDigestDefinition(input.schedule, input.timezone, input.sources);
+          return deps.prisma.routineDigestDefinition.create({
+            data: { ...input, spaceId: actor.spaceId },
+            select: { id: true, botId: true, userId: true, name: true, schedule: true, timezone: true, sources: true },
+          });
+        }),
+        list: authed.routines.digest.list.handler(async ({ context, input }) => {
+          const { actor } = context;
+          const bot = await repos.getBot(actor, input.botId);
+          assertDigestOwnership(actor, bot, actor.userId);
+          return deps.prisma.routineDigestDefinition.findMany({
+            where: { spaceId: actor.spaceId, userId: actor.userId, botId: bot.id },
+            select: { id: true, botId: true, userId: true, name: true, schedule: true, timezone: true, sources: true },
+            orderBy: { createdAt: "desc" },
+          });
+        }),
+      },
       history: authed.routines.history.handler(async ({ context, input }) =>
         listRoutineRuns(deps.prisma, context.actor, input.routineId, input.before, input.limit),
       ),

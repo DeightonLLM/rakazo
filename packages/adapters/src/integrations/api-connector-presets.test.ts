@@ -7,6 +7,9 @@ import {
   AMINO_DATA_LEADS_PRESET,
   CBD_DATA_LEADS_PRESET,
   CORE_DISTRO_LEADS_PRESET,
+  CORE_DISTRO_METRICS_PRESET,
+  CORE_DISTRO_OPS_PRESET,
+  GHL_LEADCONNECTOR_PRESET,
 } from "./api-connector-presets.js";
 import {
   ApiConfigSchema,
@@ -346,6 +349,39 @@ describe("Core Distro connector preset", () => {
       ["core_distro_list_leads", "GET", "/api_leads.php", true],
       ["core_distro_get_leads", "GET", "/api_leads.php", true],
     ]);
+  });
+});
+
+describe("reviewed client reporting presets", () => {
+  it("registers only fixed GET operations and resolves every reviewed preset", () => {
+    const presets = [CORE_DISTRO_METRICS_PRESET, CORE_DISTRO_OPS_PRESET, GHL_LEADCONNECTOR_PRESET];
+    expect(presets.map(({ id }) => apiConnectorPreset(id))).toEqual(presets);
+    for (const preset of presets) {
+      expect(ApiConfigSchema.parse(preset.config)).toEqual(preset.config);
+      expect(preset.config.operations.length).toBeGreaterThan(0);
+      for (const operation of preset.config.operations) {
+        expect(operation.method).toBe("GET");
+        expect(operation.readOnly).toBe(true);
+      }
+    }
+    expect(CORE_DISTRO_METRICS_PRESET.config.operations.map((op) => (op.inputSchema.properties as Record<string, { enum: string[] }>).action!.enum)).toEqual([
+      ["summary"], ["health"], ["cohorts"], ["trends"],
+    ]);
+    expect(CORE_DISTRO_OPS_PRESET.config.operations.map((op) => (op.inputSchema.properties as Record<string, { enum: string[] }>).action!.enum)).toEqual([
+      ["health"], ["preflight"], ["dead_letters"], ["connections_audit"], ["agent_dashboard"],
+    ]);
+    expect(GHL_LEADCONNECTOR_PRESET.config.headers).toEqual({ Version: "2021-07-28" });
+  });
+
+  it("verifies credentials through read-only requests without exposing failures", async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response("denied", { status: 401 }));
+    for (const preset of [CORE_DISTRO_METRICS_PRESET, CORE_DISTRO_OPS_PRESET, GHL_LEADCONNECTOR_PRESET]) {
+      const check = await preset.verify?.(CREDENTIAL, { remote: { fetch: fetch as never } });
+      expect(check).toEqual({ ok: false, reason: "The source refused the API key." });
+      const [, init] = fetch.mock.calls.at(-1)!;
+      expect(init?.method).toBe("GET");
+      expect(JSON.stringify(check)).not.toContain(CREDENTIAL);
+    }
   });
 });
 

@@ -75,11 +75,17 @@ export function spacesRoutes(ctx: RouterContext) {
       // Seeds a Space whose id does not exist yet; the member limit is checked inside.
       create: authed.spaces.create.handler(({ context, input }) =>
         runAsSystem("create a Space for its member", async () => {
+          const policy = {
+            connectorsAllSpaces: input.connectorsAllSpaces ?? true,
+            writeActionsEnabled: input.writeActionsEnabled ?? true,
+            approvalRequiredForWrites: input.approvalRequiredForWrites ?? false,
+          };
           const space = await createSpaceForMember(deps.prisma, {
             currentSpaceId: context.actor.spaceId,
             userId: context.actor.userId,
             name: input.name,
           });
+          const created = await deps.prisma.space.update({ where: { id: space.id }, data: policy });
           await recordAuditEvent({
             action: "space.created",
             actor: { type: "user", id: context.actor.userId },
@@ -90,6 +96,9 @@ export function spacesRoutes(ctx: RouterContext) {
             id: space.id,
             name: space.name,
             isDefault: false,
+            connectorsAllSpaces: created.connectorsAllSpaces,
+            writeActionsEnabled: created.writeActionsEnabled,
+            approvalRequiredForWrites: created.approvalRequiredForWrites,
             hasContent: false,
             canRename: true,
             canDelete: true,
@@ -99,6 +108,29 @@ export function spacesRoutes(ctx: RouterContext) {
             externalConversations: [],
             botSections: [],
           };
+        }),
+      ),
+      updatePolicy: authed.spaces.updatePolicy.handler(({ context, input }) =>
+        asMemberOf(deps.prisma, context.actor, input.spaceId, async () => {
+          const membership = await deps.prisma.spaceMember.findFirst({
+            where: { spaceId: input.spaceId, userId: context.actor.userId },
+            select: { role: true },
+          });
+          if (!membership || !isOwnerRole(membership.role)) throw new ORPCError("FORBIDDEN");
+          const policy = {
+            connectorsAllSpaces: input.connectorsAllSpaces,
+            writeActionsEnabled: input.writeActionsEnabled,
+            approvalRequiredForWrites: input.approvalRequiredForWrites,
+          };
+          await deps.prisma.space.update({ where: { id: input.spaceId }, data: policy });
+          await recordAuditEvent({
+            action: "space.policy.updated",
+            actor: { type: "user", id: context.actor.userId },
+            spaceId: input.spaceId,
+            target: { type: "space", id: input.spaceId },
+            metadata: policy,
+          });
+          return policy;
         }),
       ),
       // Renames another of the member's Spaces; membership is checked inside.
@@ -373,6 +405,9 @@ async function memberSpaceNavigation(
         select: {
           name: true,
           isDefault: true,
+          connectorsAllSpaces: true,
+          writeActionsEnabled: true,
+          approvalRequiredForWrites: true,
           deletingAt: true,
           _count: { select: { memberships: true } },
         },
@@ -451,6 +486,9 @@ async function memberSpaceNavigation(
     current: {
       id: actor.spaceId,
       name: currentMembership.space.name,
+      connectorsAllSpaces: currentMembership.space.connectorsAllSpaces,
+      writeActionsEnabled: currentMembership.space.writeActionsEnabled,
+      approvalRequiredForWrites: currentMembership.space.approvalRequiredForWrites,
       bots: currentBots,
       groups: currentGroups,
       externalConversations: externalConversations.filter(
@@ -465,6 +503,9 @@ async function memberSpaceNavigation(
       return {
         id: membership.spaceId,
         name: membership.space.name,
+        connectorsAllSpaces: membership.space.connectorsAllSpaces,
+        writeActionsEnabled: membership.space.writeActionsEnabled,
+        approvalRequiredForWrites: membership.space.approvalRequiredForWrites,
         // Another person's default Space is not this member's default.
         isDefault: membership.space.isDefault && owner,
         hasContent: spacesWithContent.has(membership.spaceId),

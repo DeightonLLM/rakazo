@@ -186,7 +186,7 @@ export function boardsRoutes(ctx: RouterContext) {
         const cards = boardMetricCardDefinitions(board.id, context.actor.spaceId, storedCards);
         const fetcher: MetricCardFetcher = (endpoint) => {
           if (!deps.metricCardFetcher) throw new Error("Source is not provisioned");
-          return deps.metricCardFetcher(endpoint, context.actor.spaceId);
+          return deps.metricCardFetcher(endpoint, context.actor.spaceId, context.actor.userId);
         };
         return Promise.all(cards.map((card) => readMetricCard(card, fetcher)));
       }),

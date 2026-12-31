@@ -193,6 +193,7 @@ import { startMessagingRuntime } from "./messaging/messaging-runtime.js";
 import { settleWithTimeout } from "./messaging/team-chat-startup.js";
 import { recordSignInEnded } from "./models/model-connect-analytics.js";
 import { createRouter } from "./router.js";
+import { createMetricCardFetcher } from "./metric-card-fetcher.js";
 import {
   DATABASE_RETRY_AFTER_SECONDS,
   failedOnDatabaseOutage,
@@ -879,6 +880,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     codexCatalog,
     prisma,
     notifications,
+    metricCardFetcher: createMetricCardFetcher(prisma, secrets),
     pushTokens,
     workActivities,
     events,
